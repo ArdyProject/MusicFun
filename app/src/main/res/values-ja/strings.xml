@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MusicFun Player</string>
+    <string name="tab_songs">すべての曲</string>
+    <string name="tab_folders">フォルダ</string>
+    <string name="tab_settings">設定</string>
+    <string name="search_hint">曲名、アーティストを検索...</string>
+    <string name="shuffle_all">シャッフル</string>
+    <string name="play_all">すべて再生</string>
+    <string name="now_playing">再生中</string>
+    <string name="lyrics">歌詞</string>
+    <string name="hide_lyrics">歌詞を閉じる</string>
+    <string name="load_lrc">.LRC読込</string>
+    <string name="no_lyrics">.LRC歌詞が見つかりません</string>
+    <string name="sleep_timer">スリープタイマー</string>
+    <string name="sleep_custom_min">カスタム時間 (分)</string>
+    <string name="sleep_start">開始</string>
+    <string name="sleep_cancel">解除</string>
+    <string name="theme_section">テーマ設定</string>
+    <string name="custom_wallpaper">カスタム背景 (ぼかし50%)</string>
+    <string name="upload_photo">写真を選択</string>
+    <string name="reset_photo">リセット</string>
+    <string name="language_section">表示言語 (要再起動)</string>
+    <string name="scan_filters">スキャンフィルター</string>
+    <string name="min_duration_sec">最小再生時間 (秒)</string>
+    <string name="min_size_kb">最小サイズ (KB)</string>
+    <string name="apply_filters">適用する</string>
+    <string name="developer_info">開発者情報</string>
+    <string name="confirm_title">変更の確認</string>
+    <string name="confirm_yes">適用する</string>
+    <string name="confirm_no">キャンセル</string>
+    <string name="confirm_lang_msg">言語を変更するにはアプリの再起動が必要です。続行しますか？</string>
+    <string name="confirm_filter_msg">新しいフィルターを保存して再スキャンしますか？</string>
+    <string name="confirm_theme_msg">選択したテーマを適用しますか？</string>
+    <string name="permission_needed">オフライン音楽をスキャンするにはオーディオ権限が必要です。</string>
+    <string name="grant_permission">権限を許可</string>
+</resources>

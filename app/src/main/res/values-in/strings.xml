@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MusicFun Player</string>
+    <string name="tab_songs">Semua Lagu</string>
+    <string name="tab_folders">Folder</string>
+    <string name="tab_settings">Pengaturan</string>
+    <string name="search_hint">Cari judul, artis, atau album...</string>
+    <string name="shuffle_all">Acak Semua</string>
+    <string name="play_all">Putar Semua</string>
+    <string name="now_playing">Sedang Diputar</string>
+    <string name="lyrics">Lirik</string>
+    <string name="hide_lyrics">Tutup Lirik</string>
+    <string name="load_lrc">Muat .LRC</string>
+    <string name="no_lyrics">Lirik .LRC belum tersedia</string>
+    <string name="sleep_timer">Mode Tidur</string>
+    <string name="sleep_custom_min">Menit kustom</string>
+    <string name="sleep_start">Mulai Timer</string>
+    <string name="sleep_cancel">Matikan Timer</string>
+    <string name="theme_section">Tema Antarmuka</string>
+    <string name="custom_wallpaper">Tema Kustom (Foto Blur 50%)</string>
+    <string name="upload_photo">Unggah Foto</string>
+    <string name="reset_photo">Hapus Foto</string>
+    <string name="language_section">Bahasa (Perlu Restart)</string>
+    <string name="scan_filters">Filter Pemindaian</string>
+    <string name="min_duration_sec">Durasi Minimum (detik)</string>
+    <string name="min_size_kb">Ukuran Minimum (KB)</string>
+    <string name="apply_filters">Terapkan Filter</string>
+    <string name="developer_info">Info Developer</string>
+    <string name="confirm_title">Konfirmasi Perubahan</string>
+    <string name="confirm_yes">Ya, Terapkan</string>
+    <string name="confirm_no">Batal</string>
+    <string name="confirm_lang_msg">Perubahan bahasa memerlukan restart aplikasi. Lanjutkan?</string>
+    <string name="confirm_filter_msg">Simpan filter pemindaian baru dan pindai ulang audio perangkat?</string>
+    <string name="confirm_theme_msg">Terapkan tema pilihan ke MusicFun Player?</string>
+    <string name="permission_needed">Izin akses audio diperlukan untuk memindai musik offline.</string>
+    <string name="grant_permission">Berikan Izin</string>
+</resources>
