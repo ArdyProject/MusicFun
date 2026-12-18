@@ -34,4 +34,7 @@
     <string name="confirm_theme_msg">Terapkan tema pilihan ke MusicFun Player?</string>
     <string name="permission_needed">Izin akses audio diperlukan untuk memindai musik offline.</string>
     <string name="grant_permission">Berikan Izin</string>
+    <string name="track_options">Opsi lagu</string>
+    <string name="delete_song">Hapus Lagu</string>
+    <string name="confirm_delete_msg">Hapus file musik ini dari perangkat Anda?</string>
 </resources>

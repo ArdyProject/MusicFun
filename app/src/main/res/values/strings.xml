@@ -34,4 +34,7 @@
     <string name="confirm_theme_msg">Apply selected theme to MusicFun Player?</string>
     <string name="permission_needed">Storage audio permission is required to scan music offline.</string>
     <string name="grant_permission">Grant Permission</string>
+    <string name="track_options">Track options</string>
+    <string name="delete_song">Delete Song</string>
+    <string name="confirm_delete_msg">Delete this audio file from your device?</string>
 </resources>

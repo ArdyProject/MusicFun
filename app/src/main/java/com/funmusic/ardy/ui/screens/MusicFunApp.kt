@@ -1,10 +1,16 @@
 package com.funmusic.ardy.ui.screens
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -44,8 +50,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import com.funmusic.ardy.R
 import com.funmusic.ardy.data.*
+import com.funmusic.ardy.service.MusicFunPlaybackService
+import com.funmusic.ardy.service.SleepTimerStore
 import com.funmusic.ardy.ui.components.MangaIcons
 import com.funmusic.ardy.ui.components.WavySeekBar
 import com.funmusic.ardy.ui.theme.MangaPalette
@@ -151,16 +160,73 @@ fun MusicFunApp(
         }
     }
 
-    // Sleep timer countdown
-    LaunchedEffect(sleepRemainingSec != null) {
-        while (sleepRemainingSec != null) {
-            delay(1000L)
-            val curr = sleepRemainingSec ?: break
-            if (curr <= 1) {
-                controller?.pause()
+    // Sleep timer synced to foreground MusicFunPlaybackService
+    val sleepEndElapsedMs by SleepTimerStore.endElapsedMs.collectAsState()
+    LaunchedEffect(sleepEndElapsedMs) {
+        val target = sleepEndElapsedMs
+        if (target == null) {
+            sleepRemainingSec = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            val leftMs = target - SystemClock.elapsedRealtime()
+            if (leftMs <= 0L) {
                 sleepRemainingSec = null
+                break
+            }
+            sleepRemainingSec = ((leftMs + 999L) / 1000L).toInt()
+            delay(500L)
+        }
+    }
+
+    var pendingDeleteTrack by remember { mutableStateOf<AudioTrack?>(null) }
+
+    fun removeDeletedTrackFromState(track: AudioTrack) {
+        allTracks = allTracks.filterNot { it.id == track.id }
+        controller?.let { ctrl ->
+            for (i in 0 until ctrl.mediaItemCount) {
+                if (ctrl.getMediaItemAt(i).mediaId == track.id.toString()) {
+                    ctrl.removeMediaItem(i)
+                    break
+                }
+            }
+        }
+    }
+
+    val deleteSenderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            pendingDeleteTrack?.let { removeDeletedTrackFromState(it) }
+        }
+        pendingDeleteTrack = null
+    }
+
+    fun requestDeleteTrack(track: AudioTrack) {
+        pendingConfirmTitle = context.getString(R.string.delete_song)
+        pendingConfirmMsg = "${context.getString(R.string.confirm_delete_msg)} (${track.title})"
+        pendingConfirmAction = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    pendingDeleteTrack = track
+                    val pi = MediaStore.createDeleteRequest(
+                        context.contentResolver,
+                        listOf(track.contentUri)
+                    )
+                    deleteSenderLauncher.launch(
+                        IntentSenderRequest.Builder(pi.intentSender).build()
+                    )
+                }.onFailure {
+                    pendingDeleteTrack = null
+                }
             } else {
-                sleepRemainingSec = curr - 1
+                val deleted = runCatching {
+                    context.contentResolver.delete(track.contentUri, null, null) > 0 ||
+                        (track.filePath.isNotBlank() && File(track.filePath).delete())
+                }.getOrDefault(false)
+                if (deleted) {
+                    removeDeletedTrackFromState(track)
+                }
             }
         }
     }
@@ -325,7 +391,8 @@ fun MusicFunApp(
                                     val idx = list.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
                                     playQueue(list, idx, isShuffle)
                                 },
-                                onPlayAll = { list, shuffle -> playQueue(list, 0, shuffle) }
+                                onPlayAll = { list, shuffle -> playQueue(list, 0, shuffle) },
+                                onDeleteTrack = { track -> requestDeleteTrack(track) }
                             )
 
                             MainTab.FOLDERS -> FolderView(
@@ -339,7 +406,8 @@ fun MusicFunApp(
                                 },
                                 onPlayFolder = { folderList, shuffle ->
                                     playQueue(folderList, 0, shuffle)
-                                }
+                                },
+                                onDeleteTrack = { track -> requestDeleteTrack(track) }
                             )
 
                             MainTab.SETTINGS -> SettingsView(
@@ -436,11 +504,35 @@ fun MusicFunApp(
                     remainingSec = sleepRemainingSec,
                     palette = palette,
                     onStart = { minutes ->
-                        sleepRemainingSec = (minutes * 60).coerceAtLeast(1)
+                        val durationMs = (minutes * 60_000L).coerceAtLeast(1000L)
+                        val ctrl = controller
+                        if (ctrl != null) {
+                            ctrl.sendCustomCommand(
+                                SessionCommand(MusicFunPlaybackService.CMD_SET_SLEEP_TIMER, Bundle.EMPTY),
+                                Bundle().apply { putLong(MusicFunPlaybackService.EXTRA_DURATION_MS, durationMs) }
+                            )
+                        } else {
+                            val svcIntent = Intent(context, MusicFunPlaybackService::class.java).apply {
+                                action = MusicFunPlaybackService.CMD_SET_SLEEP_TIMER
+                                putExtra(MusicFunPlaybackService.EXTRA_DURATION_MS, durationMs)
+                            }
+                            runCatching { context.startService(svcIntent) }
+                        }
                         showSleepDialog = false
                     },
                     onCancel = {
-                        sleepRemainingSec = null
+                        val ctrl = controller
+                        if (ctrl != null) {
+                            ctrl.sendCustomCommand(
+                                SessionCommand(MusicFunPlaybackService.CMD_CANCEL_SLEEP_TIMER, Bundle.EMPTY),
+                                Bundle.EMPTY
+                            )
+                        } else {
+                            val svcIntent = Intent(context, MusicFunPlaybackService::class.java).apply {
+                                action = MusicFunPlaybackService.CMD_CANCEL_SLEEP_TIMER
+                            }
+                            runCatching { context.startService(svcIntent) }
+                        }
                         showSleepDialog = false
                     },
                     onDismiss = { showSleepDialog = false }
@@ -661,7 +753,8 @@ private fun AllSongsView(
     isPlaying: Boolean,
     palette: MangaPalette,
     onPlayTrack: (AudioTrack, List<AudioTrack>) -> Unit,
-    onPlayAll: (List<AudioTrack>, Boolean) -> Unit
+    onPlayAll: (List<AudioTrack>, Boolean) -> Unit,
+    onDeleteTrack: (AudioTrack) -> Unit
 ) {
     val filtered = remember(tracks, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -708,6 +801,7 @@ private fun AllSongsView(
         ) {
             items(filtered, key = { it.id }) { track ->
                 val isCurrent = track.id.toString() == currentMediaId
+                var menuExpanded by remember { mutableStateOf(false) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -715,7 +809,7 @@ private fun AllSongsView(
                         .border(1.5.dp, palette.border, RoundedCornerShape(14.dp))
                         .background(if (isCurrent) palette.surfaceMuted else palette.surface)
                         .clickable { onPlayTrack(track, filtered) }
-                        .padding(10.dp),
+                        .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LazyTrackThumbnail(track = track, palette = palette, modifier = Modifier.size(48.dp))
@@ -742,6 +836,28 @@ private fun AllSongsView(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.track_options),
+                                tint = palette.text
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete_song), color = palette.accent, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = palette.accent) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDeleteTrack(track)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -755,7 +871,8 @@ private fun FolderView(
     isPlaying: Boolean,
     palette: MangaPalette,
     onPlayTrack: (AudioTrack, List<AudioTrack>) -> Unit,
-    onPlayFolder: (List<AudioTrack>, Boolean) -> Unit
+    onPlayFolder: (List<AudioTrack>, Boolean) -> Unit,
+    onDeleteTrack: (AudioTrack) -> Unit
 ) {
     val grouped = remember(tracks) { tracks.groupBy { it.folderPath } }
     var selectedFolder by remember { mutableStateOf<String?>(null) }
@@ -805,6 +922,7 @@ private fun FolderView(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(folderTracks, key = { it.id }) { track ->
                     val isCurrent = track.id.toString() == currentMediaId
+                    var menuExpanded by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -812,16 +930,38 @@ private fun FolderView(
                             .border(1.5.dp, palette.border, RoundedCornerShape(14.dp))
                             .background(if (isCurrent) palette.surfaceMuted else palette.surface)
                             .clickable { onPlayTrack(track, folderTracks) }
-                            .padding(10.dp),
+                            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         LazyTrackThumbnail(track = track, palette = palette, modifier = Modifier.size(44.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(track.title, color = palette.text, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(track.artist, color = palette.mutedText, fontSize = 12.sp, maxLines = 1)
+                            Text(track.title, color = palette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, color = palette.mutedText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text(formatMs(track.durationMs) + if (isCurrent && isPlaying) " ▶" else "", color = palette.text, fontSize = 12.sp)
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.MoreVert,
+                                    contentDescription = stringResource(R.string.track_options),
+                                    tint = palette.text
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.delete_song), color = palette.accent, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = palette.accent) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDeleteTrack(track)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }

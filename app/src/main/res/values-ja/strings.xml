@@ -34,4 +34,7 @@
     <string name="confirm_theme_msg">選択したテーマを適用しますか？</string>
     <string name="permission_needed">オフライン音楽をスキャンするにはオーディオ権限が必要です。</string>
     <string name="grant_permission">権限を許可</string>
+    <string name="track_options">曲のオプション</string>
+    <string name="delete_song">曲を削除</string>
+    <string name="confirm_delete_msg">端末からこの音楽ファイルを削除しますか？</string>
 </resources>
