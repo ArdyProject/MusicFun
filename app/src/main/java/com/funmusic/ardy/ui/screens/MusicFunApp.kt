@@ -480,10 +480,20 @@ private fun CustomBlurredWallpaper(uriString: String) {
     LaunchedEffect(uriString) {
         bitmap = withContext(Dispatchers.IO) {
             try {
-                context.contentResolver.openInputStream(Uri.parse(uriString))?.use {
-                    BitmapFactory.decodeStream(it)
+                val uri = Uri.parse(uriString)
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
                 }
-            } catch (_: Exception) {
+                var sample = 1
+                while (opts.outWidth / sample > 720 || opts.outHeight / sample > 720) {
+                    sample *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, decodeOpts)
+                }
+            } catch (_: Throwable) {
                 null
             }
         }

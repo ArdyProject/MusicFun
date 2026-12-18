@@ -62,14 +62,14 @@ fun WavySeekBar(
             .height(38.dp)
             .pointerInput(safeDuration) {
                 detectTapGestures { offset ->
-                    val ratio = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    val ratio = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                     onSeekTo((ratio * safeDuration).toLong())
                 }
             }
             .pointerInput(safeDuration) {
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    val ratio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    val ratio = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                     onSeekTo((ratio * safeDuration).toLong())
                 }
             }
